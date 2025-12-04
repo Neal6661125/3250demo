@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Scheduler Demo</title>
+    <link rel="stylesheet" href="style.css">
+    </head>
+<body>
+<h1>Task Scheduler</h1>
+
+<div class="card">
+    <h2>添加任务</h2>
+    Arrival: <input id="arrival" type="number" value="0"><br>
+    Burst: <input id="burst" type="number" value="10"><br>
+    Time Quantum (only for RR): <input id="quantum" type="number" value="2"><br>
+    <button onclick="addTask()">Add Task</button>
+    <button onclick="clearTasks()">Clear All Tasks</button>
+</div>
+
+<div class="card">
+    <h2>任务列表</h2>
+    <button onclick="getTasks()">Load Tasks</button>
+    <div id="tasksView"></div>
+</div>
+
+<div class="card">
+    <h2>运行调度</h2>
+    <button onclick="runAlgorithm('fcfs')">Run FCFS</button>
+    <button onclick="runAlgorithm('sjf')">Run SJF</button>
+    <button onclick="runAlgorithm('rr')">Run RR</button>
+    <button onclick="runAlgorithm('hrrn')">Run HRRN</button>
+    <pre id="resultView"></pre>
+</div>
+
+<script>
+    const API = "http://127.0.0.1:5000";
+
+    // 渲染任务表格 (仅用于 tasksView)
+    function renderTasksTable(tasks) {
+        if (!tasks || tasks.length === 0) return "<p>No tasks.</p>";
+        let html = "<table><tr><th>ID</th><th>Arrival</th><th>Burst</th></tr>";
+        tasks.forEach(t => {
+            html += `<tr><td>${t.id}</td><td>${t.arrival}</td><td>${t.burst}</td></tr>`;
+        });
+        html += "</table>";
+        return html;
+    }
+
+    // 添加任务
+    async function addTask() {
+        const arrival = document.getElementById("arrival").value;
+        const burst = document.getElementById("burst").value;
+
+        if (!arrival || !burst) {
+            alert("Please enter both arrival and burst values.");
+            return;
+        }
+
+        const res = await fetch(API + "/task/add", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({arrival: Number(arrival), burst: Number(burst)})
+        });
+
+        const data = await res.json();
+        alert("Added: " + JSON.stringify(data));
+        getTasks();
+    }
+
+    // 获取任务列表 (使用表格渲染)
+    async function getTasks() {
+        const res = await fetch(API + "/task/list");
+        const data = await res.json();
+        // 使用 innerHTML 和表格渲染函数
+        document.getElementById("tasksView").innerHTML = renderTasksTable(data);
+    }
+
+    // 清空任务 (重置两个视图)
+    async function clearTasks() {
+        const res = await fetch(API + "/task/clear", {method: "POST"});
+        const data = await res.json();
+        alert("Cleared tasks: " + JSON.stringify(data));
+        document.getElementById("tasksView").innerHTML = "<p>No tasks.</p>";
+        document.getElementById("resultView").textContent = ""; // 清空 JSON 视图
+    }
+
+    // 运行算法 (恢复为 JSON 文本输出)
+    async function runAlgorithm(algo) {
+        let bodyData = {algorithm: algo};
+
+        if (algo === "rr") {
+            const quantum = document.getElementById("quantum").value;
+            bodyData["quantum"] = Number(quantum);
+        }
+
+        await fetch(API + "/schedule/run", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(bodyData)
+        });
+
+        // 获取调度结果
+        const resultRes = await fetch(API + "/schedule/result");
+        const result = await resultRes.json();
+
+        // **关键改变**: 使用 textContent 输出 JSON 文本
+        document.getElementById("resultView").textContent =
+            JSON.stringify(result, null, 2);
+    }
+</script>
+</body>
+</html>
