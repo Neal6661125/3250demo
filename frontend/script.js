@@ -61,7 +61,7 @@ async function clearTasks() {
 
 // 运行算法
 async function runAlgorithm(algo) {
-    let bodyData = {algorithm: algo};
+    let bodyData = { algorithm: algo };
 
     // RR 需要时间片
     if (algo === "rr") {
@@ -72,7 +72,7 @@ async function runAlgorithm(algo) {
     // 发送请求运行算法
     await fetch(API + "/schedule/run", {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(bodyData)
     });
 
@@ -80,10 +80,20 @@ async function runAlgorithm(algo) {
     const resultRes = await fetch(API + "/schedule/result");
     const resultData = await resultRes.json();
 
-    // 如果返回对象，把它转成数组 [{id, start, end}, ...]
-    const result = Array.isArray(resultData)
-        ? resultData
-        : Object.entries(resultData).map(([id, val]) => ({id, ...val}));
+    // 提取 gantt
+    const gantt = resultData.gantt || {};
+    const simplifiedResult = Object.values(gantt).map(task => ({
+        id: task.pid,
+        start: task.start,
+        end: task.finish
+    }));
 
-    document.getElementById("resultView").innerHTML = renderResultTable(result);
+    // --------- 美化输出：每行一条，不带多余符号 ---------
+    const formattedText = simplifiedResult
+        .map(t => `{ id: ${t.id}, start: ${t.start}, end: ${t.end} }`)
+        .join("\n");
+
+    document.getElementById("resultView").textContent = formattedText;
 }
+
+
