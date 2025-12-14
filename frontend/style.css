@@ -52,3 +52,40 @@ th, td {
 th {
     background-color: #f0f0f0;
 }
+
+/* 甘特图容器 */
+.gantt-container {
+    display: flex; /* 让内部元素横向排列 */
+    width: 100%;
+    border: 1px solid #ccc;
+    background-color: #f9f9f9;
+    padding: 10px;
+    margin-top: 10px;
+    overflow-x: auto; /* 如果太长可以滚动 */
+    box-sizing: border-box;
+}
+
+/* 每一个任务块 */
+.gantt-block {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    height: 60px;
+    border-right: 1px solid #fff; /* 块之间的分割线 */
+    color: white;
+    font-weight: bold;
+    font-size: 12px;
+    position: relative;
+    transition: all 0.3s ease;
+}
+
+/* 显示时间的标签 (左下角和右下角) */
+.time-label {
+    position: absolute;
+    bottom: -20px;
+    color: #333;
+    font-size: 10px;
+}
+.time-start { left: 0; }
+.time-end { right: 0; }
