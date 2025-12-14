@@ -135,7 +135,7 @@ async function runAlgorithm(algo) {
     // -----------------------------------
 }
 
-// 生成随机颜色，用于区分不同的任务
+// 生成随机颜色
 function getRandomColor() {
     const letters = '0123456789ABCDEF';
     let color = '#';
@@ -145,36 +145,48 @@ function getRandomColor() {
     return color;
 }
 
-// 绘制甘特图的函数
+// 绘制甘特图的函数 (带时间轴版)
 function renderGanttChart(scheduleData) {
     const chartContainer = document.getElementById('ganttChart');
     chartContainer.innerHTML = ''; // 清空旧图表
 
     if (!scheduleData || scheduleData.length === 0) return;
 
-    // 计算总耗时，用于计算每个块的百分比宽度
-    // 假设 scheduleData 是按时间排序的，最后一个任务的结束时间即为总时间
+    // 假设数据已经按时间排序，最后一个任务的结束时间是总时间
     const totalDuration = scheduleData[scheduleData.length - 1].endTime;
 
-    scheduleData.forEach(item => {
-        // 创建任务块
+    // 如果总时间是0，避免除以0错误
+    if (totalDuration === 0) {
+        chartContainer.innerHTML = '<div style="padding:10px;">Total time is 0</div>';
+        return;
+    }
+
+    scheduleData.forEach((item, index) => {
         const block = document.createElement('div');
         block.className = 'gantt-block';
 
-        // 计算宽度百分比: (持续时间 / 总时间) * 100%
+        // 计算宽度
         const duration = item.endTime - item.startTime;
         const widthPercent = (duration / totalDuration) * 100;
 
         block.style.width = widthPercent + '%';
-        block.style.backgroundColor = getRandomColor(); // 或者根据 item.pid 固定颜色
+        // 如果是 Idle，用灰色；否则用随机色
+        block.style.backgroundColor = (item.pid === 'Idle') ? '#ccc' : getRandomColor();
 
-        // 内容显示 P1, P2 等
-        block.innerHTML = `
-            <span>${item.pid}</span>
-            <span class="time-label time-start">${item.startTime}</span>
-            <span class="time-label time-end">${item.endTime}</span>
-        `;
+        // 内部文字：显示 PID
+        let innerHTML = `<span>${item.pid}</span>`;
 
+        // === 时间轴逻辑 ===
+
+        // 1. 如果是第一个块，加上左边的开始时间 (通常是0)
+        if (index === 0) {
+            innerHTML += `<div class="time-marker marker-start">${item.startTime}</div>`;
+        }
+
+        // 2. 所有块都加上右边的结束时间
+        innerHTML += `<div class="time-marker marker-end">${item.endTime}</div>`;
+
+        block.innerHTML = innerHTML;
         chartContainer.appendChild(block);
     });
 }

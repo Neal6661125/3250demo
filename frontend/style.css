@@ -15,7 +15,8 @@ h1 {
     margin: 15px auto;
     border-radius: 8px;
     box-shadow: 0 3px 6px rgba(0,0,0,0.1);
-    max-width: 600px;
+    width: 90%;
+    max-width: 1000px;
 }
 
 .card h2 {
@@ -53,39 +54,63 @@ th {
     background-color: #f0f0f0;
 }
 
-/* 甘特图容器 */
+/* 甘特图容器：增加了下边距，给时间轴留出空间 */
 .gantt-container {
-    display: flex; /* 让内部元素横向排列 */
+    display: flex;
     width: 100%;
-    border: 1px solid #ccc;
-    background-color: #f9f9f9;
-    padding: 10px;
-    margin-top: 10px;
-    overflow-x: auto; /* 如果太长可以滚动 */
+    border: 1px solid #333; /* 边框加深一点，像坐标轴 */
+    height: 60px; /* 固定高度 */
+    background-color: #f0f0f0;
+    margin-top: 20px;
+    margin-bottom: 30px; /* 重要：给下方的时间数字留位置 */
+    position: relative;
     box-sizing: border-box;
 }
 
 /* 每一个任务块 */
 .gantt-block {
     display: flex;
-    flex-direction: column;
     justify-content: center;
     align-items: center;
-    height: 60px;
-    border-right: 1px solid #fff; /* 块之间的分割线 */
+    height: 100%; /* 填满容器高度 */
     color: white;
     font-weight: bold;
     font-size: 12px;
-    position: relative;
-    transition: all 0.3s ease;
+    position: relative; /* 关键：为了让里面的时间数字绝对定位 */
+    border-right: 1px solid rgba(255,255,255,0.3); /* 块之间的分割线 */
+    box-sizing: border-box;
+    overflow: visible; /* 关键：允许时间数字显示在方块外面 */
 }
 
-/* 显示时间的标签 (左下角和右下角) */
-.time-label {
+/* 时间刻度数字 */
+.time-marker {
     position: absolute;
-    bottom: -20px;
+    bottom: -25px; /* 移到方块下方 */
+    font-size: 11px;
     color: #333;
-    font-size: 10px;
+    font-weight: normal;
 }
-.time-start { left: 0; }
-.time-end { right: 0; }
+
+/* 右侧标记（结束时间）：定位在方块的最右边 */
+.marker-end {
+    right: 0;
+    transform: translateX(50%); /* 向右平移50%，让数字中心对准分割线 */
+}
+
+/* 左侧标记（开始时间）：只用于第一个任务 */
+.marker-start {
+    left: 0;
+    transform: translateX(-50%); /* 向左平移50%，对准起始线 */
+}
+
+/* 给刻度加一个小竖线，看起来更像尺子（可选） */
+.time-marker::before {
+    content: '|';
+    display: block;
+    position: absolute;
+    top: -10px; /* 向上一点，接触到底部边框 */
+    left: 50%;
+    transform: translateX(-50%);
+    color: #333;
+    font-size: 8px;
+}
