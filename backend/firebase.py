@@ -45,9 +45,23 @@ def clear_tasks():
 
 # -------------------- 调度结果操作 --------------------
 def save_result(result):
+    """
+    result = {
+        "algorithm": "FCFS",
+        "gantt": [...],
+        "per_task": [...],
+        "averages": {...},
+        "cpu_util": 0.93,
+        "throughput": 0.21
+    }
+    """
     ref = db.reference("results")
     ref.set(result)
 
+
 def get_result():
+    """
+    返回完整的调度结果，如果为空返回 {}
+    """
     ref = db.reference("results")
     return ref.get() or {}

@@ -60,6 +60,7 @@ async function clearTasks() {
 }
 
 // 运行算法
+// 运行算法
 async function runAlgorithm(algo) {
     let bodyData = { algorithm: algo };
 
@@ -80,20 +81,33 @@ async function runAlgorithm(algo) {
     const resultRes = await fetch(API + "/schedule/result");
     const resultData = await resultRes.json();
 
-    // 提取 gantt
-    const gantt = resultData.gantt || {};
-    const simplifiedResult = Object.values(gantt).map(task => ({
-        id: task.pid,
-        start: task.start,
-        end: task.finish
-    }));
+    let formattedText = "";
 
-    // --------- 美化输出：每行一条，不带多余符号 ---------
-    const formattedText = simplifiedResult
-        .map(t => `{ id: ${t.id}, start: ${t.start}, end: ${t.end} }`)
-        .join("\n");
+    // 如果返回每个任务的详细信息
+    if (resultData.per_task) {
+        resultData.per_task.forEach(t => {
+            formattedText += `{ id: ${t.pid}, arrival: ${t.arrival}, burst: ${t.burst}, start: ${t.start}, finish: ${t.finish}, tat: ${t.tat}, wt: ${t.wt}, rt: ${t.rt} }\n`;
+        });
+    }
+    // fallback 只显示 gantt
+    else if (resultData.gantt) {
+        Object.values(resultData.gantt).forEach(task => {
+            formattedText += `{ id: ${task.pid}, start: ${task.start}, finish: ${task.finish} }\n`;
+        });
+    }
 
+    // 输出平均值和 CPU/吞吐量
+    if (resultData.averages) {
+        formattedText += `\nAverages: TAT=${resultData.averages.avg_tat.toFixed(2)}, WT=${resultData.averages.avg_wt.toFixed(2)}, RT=${resultData.averages.avg_rt.toFixed(2)}\n`;
+    }
+    if (resultData.cpu_util !== undefined) {
+        formattedText += `CPU Utilization: ${(resultData.cpu_util * 100).toFixed(2)}%\n`;
+    }
+    if (resultData.throughput !== undefined) {
+        formattedText += `Throughput: ${resultData.throughput.toFixed(2)} tasks/unit time\n`;
+    }
+
+    // 美化输出到页面
     document.getElementById("resultView").textContent = formattedText;
 }
-
 
