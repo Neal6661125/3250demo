@@ -71,6 +71,7 @@ async function clearTasks() {
     alert("Cleared tasks: " + JSON.stringify(data));
     document.getElementById("tasksView").innerHTML = "<p>No tasks.</p>";
     document.getElementById("resultView").innerHTML = "<p>No result.</p>";
+    document.getElementById("ganttChart").innerHTML = "";
     // === 新增：清空映射 ===
     idToIndexMap = {};
     // ====================
@@ -78,6 +79,16 @@ async function clearTasks() {
 
 // 运行算法
 async function runAlgorithm(algo) {
+    // === 新增：运行前先确保有任务映射 ===
+    if (Object.keys(idToIndexMap).length === 0) {
+        const tasksRes = await fetch(API + "/task/list");
+        const tasksData = await tasksRes.json();
+        tasksData.forEach((t, index) => {
+            idToIndexMap[t.id] = index + 1;
+        });
+    }
+    // =====================================
+
     let bodyData = { algorithm: algo };
 
     // RR 需要时间片
@@ -114,28 +125,26 @@ async function runAlgorithm(algo) {
             timelineData.push({
                 pid: displayId,  // 使用序号
                 originalPid: t.pid,  // 保留原始ID以备需要
-                startTime: t.start,
-                endTime: t.finish
+                startTime: t.start,  // 使用 start 字段
+                endTime: t.finish    // 使用 finish 字段
             });
             // ==================================
         });
     }
-    // fallback 情况
-    else if (resultData.gantt) {
-        Object.values(resultData.gantt).forEach(task => {
-            formattedText += `{ id: ${task.pid}, start: ${task.start}, finish: ${task.finish} }\n`;
 
-            // === 修改：使用序号而不是原始 PID ===
-            const displayId = idToIndexMap[task.pid] || task.pid;
+    // === 修复：处理 RR 的 gantt 数组数据 ===
+    if (resultData.gantt && Array.isArray(resultData.gantt)) {
+        resultData.gantt.forEach(segment => {
+            const displayId = idToIndexMap[segment.pid] || segment.pid;
             timelineData.push({
-                pid: displayId,  // 使用序号
-                originalPid: task.pid,  // 保留原始ID以备需要
-                startTime: task.start,
-                endTime: task.finish
+                pid: displayId,
+                originalPid: segment.pid,
+                startTime: segment.start,
+                endTime: segment.finish
             });
-            // ==================================
         });
     }
+    // =====================================
 
     // 4. 输出平均值和 CPU/吞吐量 (保持不变)
     if (resultData.averages) {
@@ -151,10 +160,10 @@ async function runAlgorithm(algo) {
     // 5. 更新页面文本
     document.getElementById("resultView").textContent = formattedText;
 
-    // --- 新增：按开始时间排序并绘制甘特图 ---
+    // === 按开始时间排序并绘制甘特图 ===
     timelineData.sort((a, b) => a.startTime - b.startTime);
     renderGanttChart(timelineData);
-    // -----------------------------------
+    // ===================================
 }
 
 // 生成随机颜色
@@ -169,14 +178,30 @@ function getRandomColor() {
 
 // 绘制甘特图的函数 (带时间轴版)
 function renderGanttChart(scheduleData) {
-    console.log("Gantt data:", scheduleData);
     const chartContainer = document.getElementById('ganttChart');
     chartContainer.innerHTML = ''; // 清空旧图表
 
-    if (!scheduleData || scheduleData.length === 0) return;
+    if (!scheduleData || scheduleData.length === 0) {
+        chartContainer.innerHTML = '<div style="padding:10px;">No schedule data</div>';
+        return;
+    }
+
+    // === 验证数据有效性 ===
+    const validData = scheduleData.filter(item =>
+        item.startTime !== undefined &&
+        item.endTime !== undefined &&
+        !isNaN(item.startTime) &&
+        !isNaN(item.endTime)
+    );
+
+    if (validData.length === 0) {
+        chartContainer.innerHTML = '<div style="padding:10px;">Invalid data: missing start or end times</div>';
+        return;
+    }
+    // ====================
 
     // 假设数据已经按时间排序，最后一个任务的结束时间是总时间
-    const totalDuration = scheduleData[scheduleData.length - 1].endTime;
+    const totalDuration = validData[validData.length - 1].endTime;
 
     // 如果总时间是0，避免除以0错误
     if (totalDuration === 0) {
@@ -184,7 +209,7 @@ function renderGanttChart(scheduleData) {
         return;
     }
 
-    scheduleData.forEach((item, index) => {
+    validData.forEach((item, index) => {
         const block = document.createElement('div');
         block.className = 'gantt-block';
 
@@ -196,13 +221,12 @@ function renderGanttChart(scheduleData) {
         // 如果是 Idle，用灰色；否则用随机色
         block.style.backgroundColor = (item.pid === 'Idle') ? '#ccc' : getRandomColor();
 
-        // === 修改：内部文字显示序号 ===
+        // 内部文字：显示序号
         let innerHTML = `<span>${item.pid}</span>`;
-        // ============================
 
         // === 时间轴逻辑 ===
 
-        // 1. 如果是第一个块，加上左边的开始时间 (通常是0)
+        // 1. 如果是第一个块，加上左边的开始时间
         if (index === 0) {
             innerHTML += `<div class="time-marker marker-start">${item.startTime}</div>`;
         }
