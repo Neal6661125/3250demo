@@ -1,12 +1,26 @@
 const API = "http://127.0.0.1:5000";
 
+// === 新增：用于存储 ID 到序号的映射 ===
+let idToIndexMap = {};
+// =====================================
+
 // 渲染任务表格
 function renderTasksTable(tasks) {
     if (!tasks || tasks.length === 0) return "<p>No tasks.</p>";
-    let html = "<table><tr><th>ID</th><th>Arrival</th><th>Burst</th></tr>";
-    tasks.forEach(t => {
-        html += `<tr><td>${t.id}</td><td>${t.arrival}</td><td>${t.burst}</td></tr>`;
+
+    // === 新增：创建 ID 到序号的映射 ===
+    idToIndexMap = {};
+    tasks.forEach((t, index) => {
+        idToIndexMap[t.id] = index + 1;
     });
+    // ================================
+
+    // === 修改：添加序号列 ===
+    let html = "<table><tr><th>No.</th><th>ID</th><th>Arrival</th><th>Burst</th></tr>";
+    tasks.forEach((t, index) => {
+        html += `<tr><td>${index + 1}</td><td>${t.id}</td><td>${t.arrival}</td><td>${t.burst}</td></tr>`;
+    });
+    // =======================
     html += "</table>";
     return html;
 }
@@ -57,9 +71,11 @@ async function clearTasks() {
     alert("Cleared tasks: " + JSON.stringify(data));
     document.getElementById("tasksView").innerHTML = "<p>No tasks.</p>";
     document.getElementById("resultView").innerHTML = "<p>No result.</p>";
+    // === 新增：清空映射 ===
+    idToIndexMap = {};
+    // ====================
 }
 
-// 运行算法
 // 运行算法
 async function runAlgorithm(algo) {
     let bodyData = { algorithm: algo };
@@ -93,12 +109,15 @@ async function runAlgorithm(algo) {
             // 原有的文本格式化
             formattedText += `{ id: ${t.pid}, arrival: ${t.arrival}, burst: ${t.burst}, start: ${t.start}, finish: ${t.finish}, tat: ${t.tat}, wt: ${t.wt}, rt: ${t.rt} }\n`;
 
-            // --- 新增：推入甘特图数据 ---
+            // === 修改：使用序号而不是原始 PID ===
+            const displayId = idToIndexMap[t.pid] || t.pid;
             timelineData.push({
-                pid: t.pid,
+                pid: displayId,  // 使用序号
+                originalPid: t.pid,  // 保留原始ID以备需要
                 startTime: t.start,
                 endTime: t.finish
             });
+            // ==================================
         });
     }
     // fallback 情况
@@ -106,12 +125,15 @@ async function runAlgorithm(algo) {
         Object.values(resultData.gantt).forEach(task => {
             formattedText += `{ id: ${task.pid}, start: ${task.start}, finish: ${task.finish} }\n`;
 
-            // --- 新增：推入甘特图数据 ---
+            // === 修改：使用序号而不是原始 PID ===
+            const displayId = idToIndexMap[task.pid] || task.pid;
             timelineData.push({
-                pid: task.pid,
+                pid: displayId,  // 使用序号
+                originalPid: task.pid,  // 保留原始ID以备需要
                 startTime: task.start,
                 endTime: task.finish
             });
+            // ==================================
         });
     }
 
@@ -147,6 +169,7 @@ function getRandomColor() {
 
 // 绘制甘特图的函数 (带时间轴版)
 function renderGanttChart(scheduleData) {
+    console.log("Gantt data:", scheduleData);
     const chartContainer = document.getElementById('ganttChart');
     chartContainer.innerHTML = ''; // 清空旧图表
 
@@ -173,8 +196,9 @@ function renderGanttChart(scheduleData) {
         // 如果是 Idle，用灰色；否则用随机色
         block.style.backgroundColor = (item.pid === 'Idle') ? '#ccc' : getRandomColor();
 
-        // 内部文字：显示 PID
+        // === 修改：内部文字显示序号 ===
         let innerHTML = `<span>${item.pid}</span>`;
+        // ============================
 
         // === 时间轴逻辑 ===
 

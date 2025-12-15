@@ -73,7 +73,7 @@ th {
     justify-content: center;
     align-items: center;
     height: 100%; /* 填满容器高度 */
-    color: white;
+    color: black;
     font-weight: bold;
     font-size: 12px;
     position: relative; /* 关键：为了让里面的时间数字绝对定位 */
