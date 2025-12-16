@@ -4,12 +4,15 @@ def fcfs(tasks):
     输出: 完整调度指标
     """
 
+    # 【新增】去重逻辑：利用字典 ID 唯一性，防止传入重复数据
+    unique_tasks = list({t['id']: t for t in tasks}.values())
+
     # 按到达时间排序
-    tasks_sorted = sorted(tasks, key=lambda x: x["arrival"])
+    tasks_sorted = sorted(unique_tasks, key=lambda x: x["arrival"])
 
     time = 0
     gantt = []
-    per_task = []  # 保存每个任务的详细指标
+    per_task = []
 
     total_burst = sum(t["burst"] for t in tasks_sorted)
 
@@ -25,17 +28,15 @@ def fcfs(tasks):
         start = time
         finish = time + burst
 
-        # 甘特图
         gantt.append({
             "pid": pid,
             "start": start,
             "finish": finish
         })
 
-        # 指标计算
         tat = finish - arrival
         wt = start - arrival
-        rt = wt  # FCFS 中响应时间 = 等待时间
+        rt = wt
 
         per_task.append({
             "pid": pid,
@@ -50,29 +51,25 @@ def fcfs(tasks):
 
         time = finish
 
-    total_time = time
+    total_time = time if time > 0 else 1
 
-    # 平均值
-    avg_tat = sum(x["tat"] for x in per_task) / len(per_task)
-    avg_wt = sum(x["wt"] for x in per_task) / len(per_task)
-    avg_rt = sum(x["rt"] for x in per_task) / len(per_task)
+    count = len(per_task) if len(per_task) > 0 else 1
+    avg_tat = sum(x["tat"] for x in per_task) / count
+    avg_wt = sum(x["wt"] for x in per_task) / count
+    avg_rt = sum(x["rt"] for x in per_task) / count
 
     cpu_util = total_burst / total_time
     throughput = len(tasks_sorted) / total_time
 
     return {
         "algorithm": "FCFS",
-
         "gantt": gantt,
-
         "per_task": per_task,
-
         "averages": {
             "avg_tat": avg_tat,
             "avg_wt": avg_wt,
             "avg_rt": avg_rt
         },
-
         "cpu_util": cpu_util,
         "throughput": throughput
     }

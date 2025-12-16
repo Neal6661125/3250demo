@@ -115,25 +115,9 @@ async function runAlgorithm(algo) {
     // --------------------------------
 
     // 3. 处理数据 (文本显示 + 甘特图数据提取)
-    if (resultData.per_task) {
-        resultData.per_task.forEach(t => {
-            // 原有的文本格式化
-            formattedText += `{ id: ${t.pid}, arrival: ${t.arrival}, burst: ${t.burst}, start: ${t.start}, finish: ${t.finish}, tat: ${t.tat}, wt: ${t.wt}, rt: ${t.rt} }\n`;
-
-            // === 修改：使用序号而不是原始 PID ===
-            const displayId = idToIndexMap[t.pid] || t.pid;
-            timelineData.push({
-                pid: displayId,  // 使用序号
-                originalPid: t.pid,  // 保留原始ID以备需要
-                startTime: t.start,  // 使用 start 字段
-                endTime: t.finish    // 使用 finish 字段
-            });
-            // ==================================
-        });
-    }
-
-    // === 修复：处理 RR 的 gantt 数组数据 ===
-    if (resultData.gantt && Array.isArray(resultData.gantt)) {
+    // === 修复：优先使用 gantt 数据（RR算法），否则使用 per_task 数据 ===
+    if (resultData.gantt && Array.isArray(resultData.gantt) && resultData.gantt.length > 0) {
+        // RR 算法：使用 gantt 数组（包含时间片段）
         resultData.gantt.forEach(segment => {
             const displayId = idToIndexMap[segment.pid] || segment.pid;
             timelineData.push({
@@ -142,6 +126,24 @@ async function runAlgorithm(algo) {
                 startTime: segment.start,
                 endTime: segment.finish
             });
+        });
+    } else if (resultData.per_task) {
+        // 其他算法：使用 per_task 数据（每个任务一个完整块）
+        resultData.per_task.forEach(t => {
+            const displayId = idToIndexMap[t.pid] || t.pid;
+            timelineData.push({
+                pid: displayId,  // 使用序号
+                originalPid: t.pid,  // 保留原始ID以备需要
+                startTime: t.start,  // 使用 start 字段
+                endTime: t.finish    // 使用 finish 字段
+            });
+        });
+    }
+
+    // 文本显示（所有算法都显示 per_task 信息）
+    if (resultData.per_task) {
+        resultData.per_task.forEach(t => {
+            formattedText += `{ id: ${t.pid}, arrival: ${t.arrival}, burst: ${t.burst}, start: ${t.start}, finish: ${t.finish}, tat: ${t.tat}, wt: ${t.wt}, rt: ${t.rt} }\n`;
         });
     }
     // =====================================
@@ -224,15 +226,22 @@ function renderGanttChart(scheduleData) {
         // 内部文字：显示序号
         let innerHTML = `<span>${item.pid}</span>`;
 
-        // === 时间轴逻辑 ===
+        // === 修复：时间轴逻辑 - 避免重复显示 ===
 
         // 1. 如果是第一个块，加上左边的开始时间
         if (index === 0) {
             innerHTML += `<div class="time-marker marker-start">${item.startTime}</div>`;
         }
 
-        // 2. 所有块都加上右边的结束时间
-        innerHTML += `<div class="time-marker marker-end">${item.endTime}</div>`;
+        // 2. 只在时间不连续时显示边界时间
+        //    如果下一个块的开始时间等于当前块的结束时间，就不显示
+        const isLastBlock = index === validData.length - 1;
+        const nextBlock = !isLastBlock ? validData[index + 1] : null;
+        const shouldShowEndTime = isLastBlock || (nextBlock && nextBlock.startTime !== item.endTime);
+
+        if (shouldShowEndTime || isLastBlock) {
+            innerHTML += `<div class="time-marker marker-end">${item.endTime}</div>`;
+        }
 
         block.innerHTML = innerHTML;
         chartContainer.appendChild(block);
